@@ -1,11 +1,10 @@
 package com.fasterxml.jackson.databind.jsontype.vld;
 
-import java.util.regex.Pattern;
-
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.ObjectMapper.DefaultTyping;
+import com.fasterxml.jackson.databind.cfg.MapperConfig;
 import com.fasterxml.jackson.databind.exc.InvalidTypeIdException;
 import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import com.fasterxml.jackson.databind.jsontype.PolymorphicTypeValidator;
@@ -78,8 +77,14 @@ public class BasicPTVWithArraysTest extends DatabindTestUtil
         ptv = BasicPolymorphicTypeValidator.builder()
                 .allowIfSubTypeIsArray() // key addition
                 // [CVE-2026-110879]: abstract element type must be allowed too (but
-                // only exactly it, not its subtypes)
-                .allowIfSubType(Pattern.compile(Pattern.quote(Base2534.class.getName())))
+                // only exactly it, not its subtypes); [databind#5981]: by a sub-class
+                // matcher, since those are what array element types are checked against
+                .allowIfSubType(new BasicPolymorphicTypeValidator.TypeMatcher() {
+                    @Override
+                    public boolean match(MapperConfig<?> config, Class<?> clazz) {
+                        return clazz == Base2534.class;
+                    }
+                })
                 .allowIfSubType(Good2534.class)
                 .build();
         mapper = jsonMapperBuilder()

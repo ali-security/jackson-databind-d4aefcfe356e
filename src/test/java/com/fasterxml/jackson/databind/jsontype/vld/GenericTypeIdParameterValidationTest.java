@@ -732,22 +732,29 @@ public class GenericTypeIdParameterValidationTest extends DatabindTestUtil
                         .allowIfSubTypeIsArray()
                         .build())
                 .build();
+        // ([databind#5981]: denied by the validator itself, which checks the element type)
         InvalidTypeIdException e = assertThrows(InvalidTypeIdException.class,
                 () -> mapper.readValue(a2q("{'value':['[L" + GADGET + ";',[{'cmd':'x'}]]}"),
                         ObjectValueWrapper.class));
-        verifyException(e, "denied resolution of contained type");
+        verifyException(e, "denied resolution");
         verifyException(e, GADGET);
 
         // nested arrays too
         e = assertThrows(InvalidTypeIdException.class,
                 () -> mapper.readValue(a2q("{'value':['[[L" + GADGET + ";',[[{'cmd':'x'}]]]}"),
                         ObjectValueWrapper.class));
-        verifyException(e, "denied resolution of contained type");
+        verifyException(e, "denied resolution");
         verifyException(e, GADGET);
         assertEquals(Collections.emptyList(), INSTANTIATIONS);
 
-        // but fine for safe element types
-        ObjectValueWrapper w = mapper.readValue(a2q("{'value':['[Ljava.lang.String;',['a']]}"),
+        // but fine for allow-listed safe element types
+        ObjectMapper mapper2 = jsonMapperBuilder()
+                .polymorphicTypeValidator(BasicPolymorphicTypeValidator.builder()
+                        .allowIfSubTypeIsArray()
+                        .allowIfSubType(String.class)
+                        .build())
+                .build();
+        ObjectValueWrapper w = mapper2.readValue(a2q("{'value':['[Ljava.lang.String;',['a']]}"),
                 ObjectValueWrapper.class);
         assertArrayEquals(new String[] { "a" }, (String[]) w.value);
     }
